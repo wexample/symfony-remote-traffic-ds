@@ -1,10 +1,11 @@
-{#- The latest requests, the last started first: when, to which remote unless
-    the page is one remote's, what was asked, how it ended, and what went
-    wrong — the transport's word, then the beginning of what an error answered. -#}
+{#- Requests (`calls`) as a table, in the order given: when each started, to
+    which remote unless they are all one remote's (`remote_key`), what was
+    asked, how it ended, and what went wrong — the transport's word, then the
+    beginning of what an error answered. -#}
 {%- set traffic_domain = 'WexampleSymfonyRemoteTrafficDsBundle.common.traffic::' -%}
 
 {%- set rows = [] -%}
-{%- for call in overview.latest -%}
+{%- for call in calls -%}
     {%- set remote_cell -%}
         {%- if call.remoteKey is null -%}
             {{ text_link(path('remote_traffic_show', { key: key_none }), (traffic_domain ~ 'remote.none') | trans) }}
@@ -13,7 +14,7 @@
         {%- endif -%}
     {%- endset -%}
     {%- set request_cell -%}
-        <span class="text-strong">{{ call.method }}</span> <span class="traffic--url">{{ call.url }}</span>
+        <span class="text-strong">{{ call.method }}</span> <span class="traffic-calls--url">{{ call.url }}</span>
     {%- endset -%}
     {%- set status_cell -%}
         {%- if call.statusCode == 0 -%}
@@ -23,8 +24,8 @@
         {%- endif -%}
     {%- endset -%}
     {%- set wrong_cell -%}
-        {%- if call.error is not null -%}<span class="traffic--error">{{ call.error }}</span>{%- endif -%}
-        {%- if call.excerpt is not null -%}<code class="traffic--excerpt">{{ call.excerpt }}</code>{%- endif -%}
+        {%- if call.error is not null -%}<div class="traffic-calls--error">{{ call.error }}</div>{%- endif -%}
+        {%- if call.excerpt is not null -%}<code class="traffic-calls--excerpt">{{ call.excerpt }}</code>{%- endif -%}
     {%- endset -%}
     {%- set rows = rows | merge([{
         started: date_display(call.startedAt, 'date_time_short'),
@@ -39,12 +40,12 @@
 {{ data_table(
     [
         { key: 'started', label: (traffic_domain ~ 'column.started') | trans, cell: 'html', class: 'table--cell--nowrap' },
-    ] | merge(key is null ? [{ key: 'remote', label: (traffic_domain ~ 'column.remote') | trans, cell: 'html', class: 'table--cell--nowrap' }] : []) | merge([
+    ] | merge(remote_key is null ? [{ key: 'remote', label: (traffic_domain ~ 'column.remote') | trans, cell: 'html', class: 'table--cell--nowrap' }] : []) | merge([
         { key: 'request', label: (traffic_domain ~ 'column.request') | trans, cell: 'html' },
         { key: 'status', label: (traffic_domain ~ 'column.status') | trans, cell: 'html', class: 'table--cell--nowrap' },
         { key: 'duration', label: (traffic_domain ~ 'column.duration') | trans, align: 'right', class: 'table--cell--nowrap' },
         { key: 'wrong', label: (traffic_domain ~ 'column.wrong') | trans, cell: 'html', secondary: true },
     ]),
     rows,
-    { empty_label: (traffic_domain ~ (failed ? 'latest.empty_failed' : 'latest.empty')) | trans, hover: true }
+    { empty_label: empty_label ?? (traffic_domain ~ 'latest.empty') | trans, hover: true }
 ) }}

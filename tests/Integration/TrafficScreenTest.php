@@ -199,4 +199,85 @@ class TrafficScreenTest extends WebTestCase
         $this->client->request('GET', '/remote/traffic/');
         $this->assertResponseStatusCodeSame(403);
     }
+
+    public function testThePageOfARemoteOpensAZoneToWhatOtherBundlesKnowOfIt(): void
+    {
+        $this->signIn('admin');
+
+        $this->client->request('GET', '/remote/traffic/kraken');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('<p>Incidents of kraken</p>', $html);
+        // A section the reader may not open is left out, and the page drawn without it.
+        $this->assertStringNotContainsString('Kept from this reader', $html);
+
+        // The requests no remote claims are nobody's: nothing else is known of them.
+        $this->client->request('GET', '/remote/traffic/-');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringNotContainsString('Incidents of', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * The page of an incident seen over these dates, about this source.
+     */
+    private function incidentPage(string $type, string $key, string $from, string $to): string
+    {
+        $this->client->request('GET', '/fixture/incident?'.http_build_query([
+            'type' => $type,
+            'key' => $key,
+            'from' => $this->now->modify($from)->format(DATE_ATOM),
+            'to' => $this->now->modify($to)->format(DATE_ATOM),
+        ]));
+        $this->assertResponseIsSuccessful();
+
+        return (string) $this->client->getResponse()->getContent();
+    }
+
+    public function testAnIncidentAboutARemoteIsToldWhatThatRemoteWasAnswered(): void
+    {
+        $this->signIn('admin');
+
+        // Seen a moment after the request of two hours ago failed, and for a minute.
+        $html = $this->incidentPage('remote', 'kraken', '-2 hours +2 seconds', '-2 hours +1 minute');
+
+        $this->assertStringContainsString('What the remote was answered', $html);
+        $this->assertStringContainsString('/0/private/Balance', $html);
+        $this->assertStringContainsString('&lt;h1&gt;Service unavailable&lt;/h1&gt;', $html);
+        $this->assertStringContainsString('/remote/traffic/kraken?failed=1', $html);
+        // Neither what it was answered well at the same hour, nor the failure of another remote.
+        $this->assertStringNotContainsString('pair=ETHEUR', $html);
+        $this->assertStringNotContainsString('data.ecb.test', $html);
+        // The table is a component: its stylesheet comes with it into the page of the incident.
+        $this->assertMatchesRegularExpression('#<link[^>]+css/components/traffic-calls/traffic-calls[^>]*>#', $html);
+
+        // An incident no request failed over — an anomaly in what was answered — says so, and still leads to the traffic.
+        $html = $this->incidentPage('remote', 'kraken', '-10 hours', '-9 hours');
+        $this->assertStringContainsString('No failed request of this remote was kept over the time of this incident.', $html);
+        $this->assertStringNotContainsString('/0/private/Balance', $html);
+        $this->assertStringContainsString('/remote/traffic/kraken?failed=1', $html);
+    }
+
+    public function testAnIncidentIsToldNothingWhenItIsNotARemotesOrTheReaderMayNotSeeTheTraffic(): void
+    {
+        $this->signIn('admin');
+        $html = $this->incidentPage('heartbeat', 'kraken', '-2 hours', '-1 hour');
+        $this->assertStringContainsString('<h1>Incident</h1>', $html);
+        $this->assertStringNotContainsString('What the remote was answered', $html);
+
+        // The page of the incident is still drawn for who may not read the traffic, without it.
+        $this->signIn('reader');
+        $html = $this->incidentPage('remote', 'kraken', '-2 hours', '-1 hour');
+        $this->assertStringContainsString('<h1>Incident</h1>', $html);
+        $this->assertStringNotContainsString('What the remote was answered', $html);
+        $this->assertStringNotContainsString('/0/private/Balance', $html);
+    }
+
+    public function testASectionIsNoPageOfItsOwn(): void
+    {
+        $this->signIn('admin');
+
+        $this->client->request('GET', '/remote/traffic/_sections/incident?type=remote&key=kraken');
+        $this->assertResponseStatusCodeSame(404);
+    }
 }

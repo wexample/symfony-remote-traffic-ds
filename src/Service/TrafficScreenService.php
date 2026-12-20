@@ -5,13 +5,14 @@ namespace Wexample\SymfonyRemoteTrafficDs\Service;
 use DateTimeImmutable;
 use DateTimeZone;
 use Wexample\SymfonyRemoteTraffic\Class\TrafficSummary;
+use Wexample\SymfonyRemoteTraffic\Entity\TrafficCall;
 use Wexample\SymfonyRemoteTraffic\Repository\TrafficCallRepository;
 use Wexample\SymfonyRemoteTrafficDs\Class\TrafficOverview;
 
 /**
  * What the traffic screens draw, read once per page: the figures of a period,
  * its course hour by hour or day by day, a row per remote or per host, and the
- * latest requests.
+ * latest requests — or the failures of one remote around a moment.
  */
 class TrafficScreenService
 {
@@ -22,6 +23,13 @@ class TrafficScreenService
     public const int HOURLY_UP_TO = 48;
 
     public const int LATEST = 50;
+
+    /** A request starts before it fails: one that began this long before a failure was seen is told with it. */
+    public const string AROUND_BEFORE = '-5 minutes';
+
+    public const string AROUND_AFTER = '+1 minute';
+
+    public const int AROUND_LIMIT = 20;
 
     public function __construct(
         private readonly TrafficCallRepository $calls,
@@ -66,6 +74,27 @@ class TrafficScreenService
                 )
                 : [],
             $this->calls->findRecent(self::LATEST, $remoteKey, $failedOnly),
+        );
+    }
+
+    /**
+     * The requests of a remote that failed around a span of time — the one an
+     * incident about it was seen over —, the last started first: what it was
+     * answered while it went wrong. Without a span, its latest failures.
+     *
+     * @return list<TrafficCall>
+     */
+    public function getFailuresAround(
+        string $remoteKey,
+        ?DateTimeImmutable $from = null,
+        ?DateTimeImmutable $to = null,
+    ): array {
+        return $this->calls->findRecent(
+            self::AROUND_LIMIT,
+            $remoteKey,
+            true,
+            $from?->modify(self::AROUND_BEFORE),
+            $to?->modify(self::AROUND_AFTER),
         );
     }
 

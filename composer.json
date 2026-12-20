@@ -34,6 +34,9 @@
     "phpunit/phpunit": "^13",
     "wexample/symfony-testing": ">=7.0.12"
   },
+  "suggest": {
+    "wexample/symfony-monitoring-ds": "To read, in the page of a remote's traffic, the incidents of that remote — and in the page of an incident, what its remote was answered meanwhile."
+  },
   "repositories": [
     {
       "type": "path",

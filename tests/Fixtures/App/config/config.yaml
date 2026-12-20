@@ -29,6 +29,10 @@ services:
   # A remote the application declares: the screens call it by its label.
   Wexample\SymfonyRemoteTrafficDs\Tests\Fixtures\KrakenRemote: ~
 
+  # The other end of the two zones the screens share with symfony-monitoring-ds.
+  Wexample\SymfonyRemoteTrafficDs\Tests\Fixtures\App\Controller\ZoneController:
+    tags: ['controller.service_arguments']
+
   test.traffic_recorder:
     alias: Wexample\SymfonyRemoteTraffic\Service\TrafficRecorder
   test.traffic_screen:

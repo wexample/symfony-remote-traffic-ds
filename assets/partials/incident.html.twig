@@ -1,0 +1,15 @@
+{#- A section for the page of an incident about a remote: the requests of that
+    remote that failed while the incident was seen, each with what it was
+    answered, then the way to the rest of its traffic. -#}
+{%- set traffic_domain = 'WexampleSymfonyRemoteTrafficDsBundle.common.traffic::' -%}
+
+<h2>{{ (traffic_domain ~ 'incident.title') | trans }}</h2>
+
+{{ traffic_calls(calls, {
+    remote_key: key,
+    empty_label: (traffic_domain ~ 'incident.empty') | trans,
+}) }}
+
+{%- if traffic_url is not null -%}
+    <p>{{ text_link(traffic_url, (traffic_domain ~ 'incident.all') | trans) }}</p>
+{%- endif -%}

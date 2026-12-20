@@ -1,0 +1,16 @@
+// Requests as a table: wherever it is drawn — a traffic screen, the page of an
+// incident —, an address wraps and what an error answered reads as it came.
+
+// An address is one long word: it breaks wherever the cell ends.
+.traffic-calls--url,
+.traffic-calls--error {
+  overflow-wrap: anywhere;
+}
+
+// The beginning of what an error answered, as it came: under the transport's
+// word when both are there, on as many lines as it holds.
+.traffic-calls--excerpt {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

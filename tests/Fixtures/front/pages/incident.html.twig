@@ -1,0 +1,9 @@
+{#- The page of an incident as symfony-monitoring-ds draws it, reduced to the
+    zone it opens to what else is known of what the incident is about. -#}
+{%- extends '@front/layouts/private/layout.html.twig' -%}
+
+{%- block page_body -%}
+    <h1>Incident</h1>
+
+    {{ page_sections(zone, zone_parameters) }}
+{%- endblock -%}

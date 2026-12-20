@@ -5,7 +5,7 @@ services:
         public: false
 
     Wexample\SymfonyRemoteTrafficDs\:
-        resource: '../../{Security,Service}'
+        resource: '../../{Security,Service,Twig}'
 
     Wexample\SymfonyRemoteTrafficDs\Controller\:
         resource: '../../Controller/'

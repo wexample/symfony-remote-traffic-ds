@@ -62,5 +62,6 @@ class AppKernel extends AbstractFixtureKernel
     {
         parent::configureRoutes($routes);
         $routes->import(__DIR__.'/../../../src/Controller/', 'attribute');
+        $routes->import(__DIR__.'/Controller/', 'attribute');
     }
 }

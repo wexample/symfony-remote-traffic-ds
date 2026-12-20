@@ -38,6 +38,10 @@ en:
     title_failed: Latest failed requests
     empty: No request yet.
     empty_failed: No failed request.
+  incident:
+    title: What the remote was answered
+    empty: No failed request of this remote was kept over the time of this incident.
+    all: Every failed request of this remote
 fr:
   period:
     '24': 24 dernières heures
@@ -78,3 +82,7 @@ fr:
     title_failed: Dernières requêtes échouées
     empty: Aucune requête pour l'instant.
     empty_failed: Aucune requête échouée.
+  incident:
+    title: Ce que le remote a reçu en réponse
+    empty: Aucune requête échouée de ce remote n'a été gardée sur la durée de cet incident.
+    all: Toutes les requêtes échouées de ce remote

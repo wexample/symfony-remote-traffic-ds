@@ -57,5 +57,9 @@
 
     <h2>{{ (traffic_domain ~ (failed ? 'latest.title_failed' : 'latest.title')) | trans }}</h2>
 
-    {%- include '@WexampleSymfonyRemoteTrafficDsBundle/partials/calls.html.twig' -%}
+    {{ traffic_calls(overview.latest, {
+        remote_key: key,
+        labels: labels,
+        empty_label: (traffic_domain ~ (failed ? 'latest.empty_failed' : 'latest.empty')) | trans,
+    }) }}
 {%- endblock -%}
