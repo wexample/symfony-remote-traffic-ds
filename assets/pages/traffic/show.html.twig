@@ -1,0 +1,56 @@
+{%- extends '@front/layouts/private/layout.html.twig' -%}
+
+{%- set page_show_title = true -%}
+
+{#- One remote over the period chosen: its figures and its course, a row per
+    host it asked, then its latest requests. -#}
+{%- block page_body -%}
+    {%- set traffic_domain = 'WexampleSymfonyRemoteTrafficDsBundle.common.traffic::' -%}
+
+    <div class="toolbar toolbar--flush">
+        <div class="toolbar--group">
+            {{ button_link('ph:bold/caret-left', '@page::back' | trans, path('remote_traffic_index', { hours: overview.hours }), { class: 'button--flat' }) }}
+        </div>
+    </div>
+
+    <h2>
+        {{- key == key_none ? (traffic_domain ~ 'remote.none') | trans : (labels[key] ?? key) -}}
+        {%- if labels[key] is defined %} <span class="traffic--key text-secondary">{{ key }}</span>{% endif -%}
+    </h2>
+
+    {%- include '@WexampleSymfonyRemoteTrafficDsBundle/partials/overview.html.twig' -%}
+
+    <h2>{{ '@page::hosts.title' | trans }}</h2>
+
+    {%- set rows = [] -%}
+    {%- for summary in overview.summaries -%}
+        {%- set failures_cell -%}
+            {%- if summary.failures > 0 -%}
+                {{ marker('error', (traffic_domain ~ 'failures') | trans({ '%count%': summary.failures | table_number, '%rate%': (summary.failureRate * 100) | number_format(1) }), { compact: true }) }}
+            {%- endif -%}
+        {%- endset -%}
+        {%- set rows = rows | merge([{
+            host: summary.host,
+            calls: summary.calls | table_number,
+            failures: failures_cell,
+            average: (traffic_domain ~ 'duration_ms') | trans({ '%value%': summary.averageDurationMs | table_number }),
+            longest: (traffic_domain ~ 'duration_ms') | trans({ '%value%': summary.maxDurationMs | table_number }),
+            received: summary.receivedBytes | file_bytes,
+            last: date_display(summary.lastCallAt, 'date_time_short'),
+        }]) -%}
+    {%- endfor -%}
+
+    {{ data_table([
+        { key: 'host', label: '@page::hosts.column.host' | trans },
+        { key: 'calls', label: '@page::hosts.column.calls' | trans, align: 'right', class: 'table--cell--nowrap' },
+        { key: 'failures', label: '@page::hosts.column.failures' | trans, cell: 'html', class: 'table--cell--nowrap' },
+        { key: 'average', label: '@page::hosts.column.average' | trans, align: 'right', class: 'table--cell--nowrap' },
+        { key: 'longest', label: '@page::hosts.column.longest' | trans, align: 'right', class: 'table--cell--nowrap' },
+        { key: 'received', label: '@page::hosts.column.received' | trans, align: 'right', class: 'table--cell--nowrap' },
+        { key: 'last', label: '@page::hosts.column.last' | trans, cell: 'html', class: 'table--cell--nowrap' },
+    ], rows, { empty_label: '@page::hosts.empty' | trans, hover: true }) }}
+
+    <h2>{{ (traffic_domain ~ (failed ? 'latest.title_failed' : 'latest.title')) | trans }}</h2>
+
+    {%- include '@WexampleSymfonyRemoteTrafficDsBundle/partials/calls.html.twig' -%}
+{%- endblock -%}

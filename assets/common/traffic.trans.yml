@@ -1,0 +1,80 @@
+en:
+  period:
+    '24': Last 24 hours
+    '168': Last 7 days
+    '720': Last 30 days
+  filter:
+    failed: Failed only
+    all: Every request
+  figure:
+    calls: Requests
+    failures: Failed
+    failure_rate: '%value% % of the requests'
+    average: Average time
+    longest: 'Longest: %value% ms'
+    received: Received
+  series:
+    answered: Answered
+    failed: Failed
+  course:
+    hourly: Requests per hour (UTC)
+    daily: Requests per day (UTC)
+  remote:
+    none: No remote
+  hosts: '%count% hosts'
+  failures: '%count% (%rate% %)'
+  duration_ms: '%value% ms'
+  status:
+    none: No answer
+  column:
+    started: Started
+    remote: Remote
+    request: Request
+    status: Status
+    duration: Time
+    wrong: What went wrong
+  latest:
+    title: Latest requests
+    title_failed: Latest failed requests
+    empty: No request yet.
+    empty_failed: No failed request.
+fr:
+  period:
+    '24': 24 dernières heures
+    '168': 7 derniers jours
+    '720': 30 derniers jours
+  filter:
+    failed: Échecs seulement
+    all: Toutes les requêtes
+  figure:
+    calls: Requêtes
+    failures: Échecs
+    failure_rate: '%value% % des requêtes'
+    average: Durée moyenne
+    longest: 'La plus longue : %value% ms'
+    received: Reçu
+  series:
+    answered: Répondues
+    failed: Échouées
+  course:
+    hourly: Requêtes par heure (UTC)
+    daily: Requêtes par jour (UTC)
+  remote:
+    none: Aucun remote
+  hosts: '%count% hôtes'
+  failures: '%count% (%rate% %)'
+  duration_ms: '%value% ms'
+  status:
+    none: Pas de réponse
+  column:
+    started: Début
+    remote: Remote
+    request: Requête
+    status: Statut
+    duration: Durée
+    wrong: Ce qui a échoué
+  latest:
+    title: Dernières requêtes
+    title_failed: Dernières requêtes échouées
+    empty: Aucune requête pour l'instant.
+    empty_failed: Aucune requête échouée.

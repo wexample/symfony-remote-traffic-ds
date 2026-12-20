@@ -1,0 +1,53 @@
+{#- A period of the traffic, as TrafficScreenService::getOverview() gives it:
+    the period and the filter every part of the page follows, its figures,
+    then its course hour by hour or day by day. -#}
+{%- set traffic_domain = 'WexampleSymfonyRemoteTrafficDsBundle.common.traffic::' -%}
+{%- set traffic_route = app.request.attributes.get('_route') -%}
+{%- set traffic_params = app.request.attributes.get('_route_params') -%}
+
+<div class="toolbar toolbar--wrap toolbar--flush">
+    <div class="toolbar--group">
+        {%- for hours in periods -%}
+            {{ button_link(
+                'ph:bold/clock-clockwise',
+                (traffic_domain ~ 'period.' ~ hours) | trans,
+                path(traffic_route, traffic_params | merge({ hours: hours, failed: failed ? 1 : null })),
+                { class: hours == overview.hours ? 'button--invert' : 'button--flat' }
+            ) }}
+        {%- endfor -%}
+    </div>
+    <div class="toolbar--group">
+        {#- The filter of the latest requests alone: the figures are of every request. -#}
+        {{ button_link(
+            failed ? 'ph:bold/x' : 'ph:bold/warning-octagon',
+            (traffic_domain ~ (failed ? 'filter.all' : 'filter.failed')) | trans,
+            path(traffic_route, traffic_params | merge({ hours: overview.hours, failed: failed ? null : 1 })),
+            { class: failed ? 'button--invert' : 'button--flat' }
+        ) }}
+    </div>
+</div>
+
+<div class="grid">
+    {{ key_figure((traffic_domain ~ 'figure.calls') | trans, overview.calls | table_number) }}
+    {{ key_figure((traffic_domain ~ 'figure.failures') | trans, overview.failures | table_number, {
+        sub: (traffic_domain ~ 'figure.failure_rate') | trans({ '%value%': (overview.failureRate * 100) | number_format(1) }),
+    }) }}
+    {{ key_figure((traffic_domain ~ 'figure.average') | trans, overview.averageDurationMs | table_number, {
+        unit: 'ms',
+        sub: (traffic_domain ~ 'figure.longest') | trans({ '%value%': overview.maxDurationMs | table_number }),
+    }) }}
+    {{ key_figure((traffic_domain ~ 'figure.received') | trans, overview.receivedBytes | file_bytes) }}
+</div>
+
+<div class="block block--padded">
+    {{ chart('bar', {
+        categories: overview.slots | map(slot => slot.label),
+        series: [
+            { name: (traffic_domain ~ 'series.answered') | trans, values: overview.slots | map(slot => slot.calls - slot.failures), color: 'mint' },
+            { name: (traffic_domain ~ 'series.failed') | trans, values: overview.slots | map(slot => slot.failures), color: 'ruby' },
+        ],
+    }, {
+        stacked: true,
+        title: (traffic_domain ~ (overview.daily ? 'course.daily' : 'course.hourly')) | trans,
+    }) }}
+</div>

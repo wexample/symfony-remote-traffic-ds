@@ -1,0 +1,32 @@
+en:
+  page_title: Traffic of the remotes
+  page_icon: ph:bold/arrows-left-right
+  remotes:
+    title: Remotes
+    empty: No request was made over this period.
+    column:
+      remote: Remote
+      host: Host
+      calls: Requests
+      trend: Course
+      failures: Failed
+      average: Average
+      longest: Longest
+      received: Received
+      last: Last request
+fr:
+  page_title: Trafic des remotes
+  page_icon: ph:bold/arrows-left-right
+  remotes:
+    title: Remotes
+    empty: Aucune requête sur cette période.
+    column:
+      remote: Remote
+      host: Hôte
+      calls: Requêtes
+      trend: Évolution
+      failures: Échecs
+      average: Moyenne
+      longest: La plus longue
+      received: Reçu
+      last: Dernière requête

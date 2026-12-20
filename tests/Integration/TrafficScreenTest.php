@@ -1,0 +1,202 @@
+<?php
+
+namespace Wexample\SymfonyRemoteTrafficDs\Tests\Integration;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Wexample\PhpRemote\Class\RemoteCall;
+use Wexample\SymfonyRemoteTraffic\Service\TrafficRecorder;
+use Wexample\SymfonyRemoteTrafficDs\Class\TrafficOverview;
+use Wexample\SymfonyRemoteTrafficDs\Service\TrafficScreenService;
+
+/**
+ * A known traffic, kept as the remotes would report it, then read by the
+ * service the screens draw from and by the pages themselves.
+ */
+class TrafficScreenTest extends WebTestCase
+{
+    private KernelBrowser $client;
+
+    private DateTimeImmutable $now;
+
+    protected function setUp(): void
+    {
+        $this->client = static::createClient();
+        // The traffic is kept in memory: a kernel started again between two requests would start without it.
+        $this->client->disableReboot();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        (new SchemaTool($entityManager))->createSchema($entityManager->getMetadataFactory()->getAllMetadata());
+
+        $this->now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+
+        /** @var TrafficRecorder $recorder */
+        $recorder = self::getContainer()->get('test.traffic_recorder');
+
+        foreach ([
+            // remote, address, status, ms, received, when, error, excerpt
+            ['kraken', 'https://api.kraken.test/0/public/Ticker?pair=XBTEUR', 200, 120.0, 900, '-3 hours', null, null],
+            ['kraken', 'https://api.kraken.test/0/public/Ticker?pair=ETHEUR', 200, 80.0, 700, '-2 hours', null, null],
+            ['kraken', 'https://api.kraken.test/0/private/Balance', 503, 400.0, 30, '-2 hours', null, '<h1>Service unavailable</h1>'],
+            ['kraken', 'https://futures.kraken.test/derivatives/api/v3/tickers', 200, 60.0, 5000, '-1 hour', null, null],
+            ['ecb', 'https://data.ecb.test/rates.xml', 0, 10000.0, 0, '-1 hour', 'Idle timeout reached.', null],
+            [null, 'http://localhost:3000/render', 200, 15.0, 100, '-30 minutes', null, null],
+            ['kraken', 'https://api.kraken.test/0/public/Time', 200, 50.0, 10, '-3 days', null, null],
+        ] as [$remote, $url, $status, $duration, $received, $when, $error, $excerpt]) {
+            $recorder->record(new RemoteCall($remote, 'GET', $url, $status, $duration, $error, $excerpt, 0, $received, $this->now->modify($when)));
+        }
+
+        $recorder->flush();
+    }
+
+    /**
+     * As the user the fixture's firewall knows under that name.
+     */
+    private function signIn(string $identifier): void
+    {
+        $this->client->loginUser(
+            self::getContainer()->get('security.user.provider.concrete.fixture')->loadUserByIdentifier($identifier),
+            'main'
+        );
+    }
+
+    private function overview(int $hours, ?string $remoteKey = null, bool $failedOnly = false): TrafficOverview
+    {
+        /** @var TrafficScreenService $screen */
+        $screen = self::getContainer()->get('test.traffic_screen');
+
+        return $screen->getOverview($hours, $remoteKey, $failedOnly, $this->now);
+    }
+
+    public function testADayIsSummedUpHourByHourARowPerRemote(): void
+    {
+        $overview = $this->overview(24);
+
+        $this->assertSame([6, 2, 6730], [$overview->calls, $overview->failures, $overview->receivedBytes]);
+        // (120 + 80 + 400 + 60 + 10000 + 15) / 6, each row weighing what it counts.
+        $this->assertEqualsWithDelta(1779, $overview->averageDurationMs, 1);
+        $this->assertSame(10000, $overview->maxDurationMs);
+        $this->assertEqualsWithDelta(1 / 3, $overview->getFailureRate(), 0.001);
+        $this->assertFalse($overview->daily);
+
+        // Twenty-five hours: the one the period begins in, and each up to the present one.
+        $this->assertCount(25, $overview->slots);
+        $this->assertSame(6, array_sum(array_column($overview->slots, 'calls')));
+        $this->assertSame(2, array_sum(array_column($overview->slots, 'failures')));
+        $this->assertSame($this->now->format('H:00'), $overview->slots[24]['label']);
+
+        $this->assertSame(['kraken', 'ecb', null], array_map(static fn ($summary) => $summary->remoteKey, $overview->summaries));
+        $this->assertSame(2, $overview->summaries[0]->hosts);
+        $this->assertSame(4, array_sum($overview->trends['kraken']));
+        $this->assertCount(25, $overview->trends['kraken']);
+        $this->assertSame(1, array_sum($overview->trends['']));
+        // The latest requests are the latest, whatever the period: the one of three days ago is among them.
+        $this->assertCount(7, $overview->latest);
+    }
+
+    public function testAWeekIsSummedUpDayByDay(): void
+    {
+        $overview = $this->overview(168);
+
+        $this->assertTrue($overview->daily);
+        $this->assertSame(7, $overview->calls);
+        $this->assertContains(count($overview->slots), [8, 7]);
+        $this->assertSame(7, array_sum(array_column($overview->slots, 'calls')));
+        $this->assertSame($this->now->format('d/m'), $overview->slots[array_key_last($overview->slots)]['label']);
+    }
+
+    public function testOneRemoteIsSummedUpHostByHostWithItsFailuresAlone(): void
+    {
+        $overview = $this->overview(24, 'kraken', true);
+
+        $this->assertSame([4, 1], [$overview->calls, $overview->failures]);
+        $this->assertSame(['api.kraken.test', 'futures.kraken.test'], array_map(static fn ($summary) => $summary->host, $overview->summaries));
+        $this->assertSame([], $overview->trends);
+        $this->assertCount(1, $overview->latest);
+        $this->assertSame('<h1>Service unavailable</h1>', $overview->latest[0]->getExcerpt());
+
+        $unclaimed = $this->overview(24, '');
+        $this->assertSame(1, $unclaimed->calls);
+        $this->assertSame(1, array_sum(array_column($unclaimed->slots, 'calls')));
+    }
+
+    public function testAPeriodWithoutARequestIsDrawnEmpty(): void
+    {
+        $overview = $this->overview(24, 'unknown');
+
+        $this->assertSame([0, 0, 0, 0], [$overview->calls, $overview->failures, $overview->averageDurationMs, $overview->maxDurationMs]);
+        $this->assertSame(0.0, $overview->getFailureRate());
+        $this->assertCount(25, $overview->slots);
+    }
+
+    public function testThePageOfEveryRemoteIsDrawn(): void
+    {
+        $this->signIn('admin');
+
+        $this->client->request('GET', '/remote/traffic/');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Kraken exchange', $html);
+        $this->assertStringContainsString('2 hosts', $html);
+        $this->assertStringContainsString('data.ecb.test', $html);
+        $this->assertStringContainsString('Idle timeout reached.', $html);
+        // What an error answered is shown as it came, never as markup.
+        $this->assertStringContainsString('&lt;h1&gt;Service unavailable&lt;/h1&gt;', $html);
+        $this->assertStringContainsString('/remote/traffic/kraken', $html);
+        $this->assertStringContainsString('/remote/traffic/-', $html);
+    }
+
+    public function testTheCourseOfThePeriodIsHandedToItsChart(): void
+    {
+        $this->signIn('admin');
+
+        $this->client->request('GET', '/remote/traffic/kraken');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        // What the page hands its components, read as the front-end reads it.
+        $this->assertSame(1, preg_match('/layoutRenderData = (\{.*\});/', $html, $match));
+        $chart = array_values(array_filter(
+            json_decode($match[1], true, 512, JSON_THROW_ON_ERROR)['page']['components'],
+            static fn (array $component): bool => str_ends_with($component['view'], '/components/chart/chart')
+        ))[0]['options'];
+
+        $this->assertSame('bar', $chart['type']);
+        $this->assertTrue($chart['stacked']);
+        $this->assertCount(25, $chart['data']['categories']);
+        $this->assertSame(['Answered', 'Failed'], array_column($chart['data']['series'], 'name'));
+        $this->assertSame([3, 1], array_map(array_sum(...), array_column($chart['data']['series'], 'values')));
+    }
+
+    public function testThePageOfOneRemoteIsDrawn(): void
+    {
+        $this->signIn('admin');
+
+        $this->client->request('GET', '/remote/traffic/kraken?failed=1');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Kraken exchange', $html);
+        $this->assertStringContainsString('futures.kraken.test', $html);
+        $this->assertStringContainsString('/0/private/Balance', $html);
+        $this->assertStringNotContainsString('pair=XBTEUR', $html);
+        $this->assertStringNotContainsString('data.ecb.test', $html);
+
+        $this->client->request('GET', '/remote/traffic/-');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('localhost:3000', (string) $this->client->getResponse()->getContent());
+    }
+
+    public function testThePagesAreClosedToWhoeverLacksTheRole(): void
+    {
+        $this->client->request('GET', '/remote/traffic/');
+        $this->assertResponseStatusCodeSame(401);
+
+        $this->signIn('reader');
+        $this->client->request('GET', '/remote/traffic/');
+        $this->assertResponseStatusCodeSame(403);
+    }
+}

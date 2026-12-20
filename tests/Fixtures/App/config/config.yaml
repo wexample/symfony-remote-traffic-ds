@@ -1,0 +1,35 @@
+framework:
+  test: true
+  secret: 'test'
+  session:
+    storage_factory_id: session.storage.factory.mock_file
+
+security:
+  providers:
+    fixture:
+      memory:
+        users:
+          admin: { roles: ['ROLE_ADMIN'] }
+          reader: { roles: ['ROLE_USER'] }
+  firewalls:
+    main:
+      provider: fixture
+      http_basic: ~
+
+wexample_symfony_loader:
+  front_paths:
+    front: '%kernel.project_dir%/../front/'
+
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: true
+
+  # A remote the application declares: the screens call it by its label.
+  Wexample\SymfonyRemoteTrafficDs\Tests\Fixtures\KrakenRemote: ~
+
+  test.traffic_recorder:
+    alias: Wexample\SymfonyRemoteTraffic\Service\TrafficRecorder
+  test.traffic_screen:
+    alias: Wexample\SymfonyRemoteTrafficDs\Service\TrafficScreenService
