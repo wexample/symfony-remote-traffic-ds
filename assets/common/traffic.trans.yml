@@ -26,6 +26,8 @@ en:
   duration_ms: '%value% ms'
   status:
     none: No answer
+    done: Done
+    stopped: Stopped
   column:
     started: Started
     remote: Remote
@@ -70,6 +72,8 @@ fr:
   duration_ms: '%value% ms'
   status:
     none: Pas de réponse
+    done: Terminé
+    stopped: Interrompu
   column:
     started: Début
     remote: Remote

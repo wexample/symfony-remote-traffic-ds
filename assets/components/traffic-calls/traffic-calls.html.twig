@@ -17,7 +17,10 @@
         <span class="text-strong">{{ call.method }}</span> <span class="traffic-calls--url">{{ call.url }}</span>
     {%- endset -%}
     {%- set status_cell -%}
-        {%- if call.statusCode == 0 -%}
+        {#- What is no request — a session, a command — answers no status: it says how it ended. -#}
+        {%- if call.statusCode is null -%}
+            {{ marker(call.failed ? 'error' : 'success', (traffic_domain ~ (call.failed ? 'status.stopped' : 'status.done')) | trans, { compact: true }) }}
+        {%- elseif call.statusCode == 0 -%}
             {{ marker('error', (traffic_domain ~ 'status.none') | trans, { compact: true }) }}
         {%- else -%}
             {{ marker(call.failed ? 'error' : 'success', call.statusCode, { compact: true }) }}

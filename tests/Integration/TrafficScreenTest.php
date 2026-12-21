@@ -190,6 +190,31 @@ class TrafficScreenTest extends WebTestCase
         $this->assertStringContainsString('localhost:3000', (string) $this->client->getResponse()->getContent());
     }
 
+    public function testWhatIsNoRequestSaysHowItEndedInPlaceOfAStatus(): void
+    {
+        /** @var TrafficRecorder $recorder */
+        $recorder = self::getContainer()->get('test.traffic_recorder');
+        // Two sessions with a mail server: no status is answered in either.
+        $recorder->record(new RemoteCall('imap', 'IMAP', 'imaps://mail.example.org:993', null, 840.0, null, null, 120, 4096, $this->now->modify('-2 minutes')));
+        $recorder->record(new RemoteCall('imap', 'IMAP', 'imaps://mail.example.org:993', null, 15.0, 'Connection refused.', null, 0, 0, $this->now->modify('-1 minute')));
+        $recorder->flush();
+
+        $this->signIn('admin');
+        $this->client->request('GET', '/remote/traffic/imap');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('imaps://mail.example.org:993', $html);
+        $this->assertMatchesRegularExpression('#marker--success[^>]*>.*?<span class="marker--label">Done</span>#s', $html);
+        $this->assertMatchesRegularExpression('#marker--error[^>]*>.*?<span class="marker--label">Stopped</span>#s', $html);
+        $this->assertStringContainsString('Connection refused.', $html);
+        // Not read as a request nothing answered.
+        $this->assertStringNotContainsString('No answer', $html);
+
+        $overview = $this->overview(24, 'imap');
+        $this->assertSame([2, 1], [$overview->calls, $overview->failures]);
+    }
+
     public function testThePagesAreClosedToWhoeverLacksTheRole(): void
     {
         $this->client->request('GET', '/remote/traffic/');
