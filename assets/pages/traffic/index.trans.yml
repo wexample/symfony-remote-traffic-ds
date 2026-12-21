@@ -1,5 +1,5 @@
 en:
-  page_title: Traffic of the remotes
+  page_title: Traffic
   page_icon: ph:bold/arrows-left-right
   remotes:
     title: Remotes
@@ -15,7 +15,7 @@ en:
       received: Received
       last: Last request
 fr:
-  page_title: Trafic des remotes
+  page_title: Trafic
   page_icon: ph:bold/arrows-left-right
   remotes:
     title: Remotes
