@@ -3,7 +3,7 @@
   "description": "The screens of symfony-remote-traffic: what the remotes were asked, how it ended, what an error answered",
   "type": "library",
   "license": "MIT",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "autoload": {
     "psr-4": {
       "Wexample\\SymfonyRemoteTrafficDs\\": "src/"
@@ -24,7 +24,7 @@
     "php": ">=8.5",
     "wexample/php-remote": ">=5.0.0",
     "wexample/symfony-charts-ds": ">=10.0.22",
-    "wexample/symfony-design-system": ">=62.0.0",
+    "wexample/symfony-design-system": ">=63.0.0",
     "wexample/symfony-helpers": ">=20.0.0",
     "wexample/symfony-loader": ">=39.0.0",
     "wexample/symfony-remote-ds": ">=5.0.0",
