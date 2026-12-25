@@ -38,8 +38,13 @@ final class TrafficController extends AbstractPagesController
 
     public const string ROUTE_SECTION_INCIDENT = 'remote_traffic_section_incident';
 
-    /** What the key of a remote is made of, in an address. */
-    public const string KEY_PATTERN = '[a-z0-9_]+';
+    /**
+     * What the key of a remote is made of, in an address: whatever one segment
+     * of it holds. Nothing says more of a key — a client is named as its
+     * application likes, `GitLab`, `eu-west_api` —, and it is only ever
+     * compared with the keys kept.
+     */
+    public const string KEY_PATTERN = '[^/]+';
 
     /** What stands for the key, in an address, of the requests no remote claims. */
     public const string KEY_NONE = '-';
@@ -108,7 +113,7 @@ final class TrafficController extends AbstractPagesController
             'calls' => $screen->getFailuresAround($key, self::readDate($request, 'from'), self::readDate($request, 'to')),
             'key' => $key,
             // A key no address can hold has no page to lead to.
-            'traffic_url' => 1 === preg_match('/^(?:'.self::KEY_PATTERN.')$/', $key)
+            'traffic_url' => 1 === preg_match('#^(?:'.self::KEY_PATTERN.')$#', $key)
                 ? $this->generateUrl(self::ROUTE_SHOW, ['key' => $key, 'failed' => 1])
                 : null,
         ]);

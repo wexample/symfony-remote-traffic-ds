@@ -215,6 +215,38 @@ class TrafficScreenTest extends WebTestCase
         $this->assertSame([2, 1], [$overview->calls, $overview->failures]);
     }
 
+    public function testARemoteHasItsPageWhateverItsKeyIsMadeOf(): void
+    {
+        /** @var TrafficRecorder $recorder */
+        $recorder = self::getContainer()->get('test.traffic_recorder');
+        // Nothing says what the key of a remote is made of: a client named with capitals, another with a dash.
+        $recorder->record(new RemoteCall('GitLab', 'GET', 'https://gitlab.test/api/v4/projects', 200, 90.0, null, null, 0, 300, $this->now->modify('-10 minutes')));
+        $recorder->record(new RemoteCall('eu-west_api', 'GET', 'https://eu-west.api.test/items', 500, 40.0, null, 'Out of order.', 0, 20, $this->now->modify('-5 minutes')));
+        $recorder->flush();
+
+        $this->signIn('admin');
+
+        // The page of every remote leads to each of them.
+        $this->client->request('GET', '/remote/traffic/');
+        $html = (string) $this->client->getResponse()->getContent();
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('/remote/traffic/GitLab', $html);
+        $this->assertStringContainsString('/remote/traffic/eu-west_api', $html);
+
+        // Each has its page.
+        $this->client->request('GET', '/remote/traffic/GitLab');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('gitlab.test', (string) $this->client->getResponse()->getContent());
+
+        $this->client->request('GET', '/remote/traffic/eu-west_api');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('eu-west.api.test', (string) $this->client->getResponse()->getContent());
+
+        // And the page of an incident about one of them leads to it too.
+        $this->assertStringContainsString('/remote/traffic/eu-west_api?failed=1', $this->incidentPage('remote', 'eu-west_api', '-6 minutes', '-4 minutes'));
+    }
+
     public function testThePagesAreClosedToWhoeverLacksTheRole(): void
     {
         $this->client->request('GET', '/remote/traffic/');
