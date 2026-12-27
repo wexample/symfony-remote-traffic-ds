@@ -1,6 +1,6 @@
 # symfony-remote-traffic-ds
 
-Version: 3.0.0
+Version: 3.0.1
 
 The screens of symfony-remote-traffic: what the remotes were asked, how it ended, what an error answered
 
